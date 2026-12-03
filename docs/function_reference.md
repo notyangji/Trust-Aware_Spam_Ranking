@@ -300,3 +300,106 @@ inv  = inverse_pagerank(ds.graph.adjacency, **cfg["rank"])   # 뒤집은 그래�
 - `spam_mass`의 두 점수는 같은 β로 계산한 균등 teleport PageRank와 TrustRank여야 한다. PageRank가 0 이하이면 `ValueError`.
 - `hop_distance`는 링크 수와 상관없이 링크 하나를 1 hop으로 센다. seed가 여러 개면 가장 가까운 seed 기준이다.
 - `scripts/run_seeded_rankings.py`는 한 번 실행에 `ppr`, `trustrank`, `spam_mass`, `hop`, `inverse_pagerank`를 `<method>_<tag>.npy`·`.json`으로 저장한다. `--name e3_n050`을 주면 tag가 `e3_n050`이 되고, 없으면 `binary_b085`처럼 β로 정한다.
+
+## 평가 (`src/metrics.py`)
+
+점수 하나를 받아 validation 또는 test host에서 평가한다. 모든 지표는 **높을수록 spam 의심**인 `risk`를 받는다. 방법마다 원점수의 방향이 다르므로 먼저 `choose_direction`으로 방향을 정한 뒤 넘긴다.
+
+```python
+from src.metrics import evaluate, choose_direction, bootstrap, paired_diff_ci, eval_arrays
+
+sign, pr_pos, pr_neg = choose_direction(score, ds)   # val PR-AUC로 +1 / −1 결정
+risk = sign * score
+res  = evaluate(risk, ds, "val")                     # {"pr_auc": ..., "roc_auc": ..., "p@100": ..., ...}
+
+idx, y = eval_arrays(ds, "val")                      # 평가 대상 host ID와 0/1 라벨 (SPAM = 1)
+ci, stats = bootstrap({"a": risk_a[idx], "b": risk_b[idx]}, y, n_boot=1000, seed=0)
+mean, lo, hi = paired_diff_ci(stats, "a", "b")       # a − b의 평균과 95% 구간
+```
+
+### `pr_auc`, `roc_auc`, `precision_at_k`, `tie_fraction`
+
+| 함수 | 반환 | 내용 |
+|---|---|---|
+| `pr_auc(risk, y)` | `float` | PR-AUC. scikit-learn의 `average_precision_score`. 같은 점수는 threshold 하나로 묶인다 |
+| `roc_auc(risk, y)` | `float` | ROC-AUC. scikit-learn의 `roc_auc_score` |
+| `precision_at_k(risk, y, k)` | `float` | 상위 K개 중 spam 비율. K번째 경계에 동점이 걸치면 동점 안에서 무작위로 골랐을 때의 기댓값 |
+| `tie_fraction(risk)` | `float` | 가장 큰 동점 묶음이 차지하는 비율. 예를 들어 TrustRank가 0인 host가 많으면 커진다 |
+
+- `risk`는 평가 대상 host만의 길이 n 배열, `y`는 같은 길이의 0/1 배열(SPAM = 1)이다.
+- 길이가 다르거나, NaN·inf가 있거나, `y`가 0/1이 아니거나, spam과 nonspam 중 하나가 없으면 `AssertionError`가 발생한다.
+- `k`가 평가 host 수보다 크면 평가 host 수로 줄인다.
+
+### `eval_arrays`, `evaluate`
+
+| 함수·인자 | 기본값 | 내용 |
+|---|---|---|
+| `eval_arrays(ds, split)` | — | `split`은 `"val"` 또는 `"test"`. 평가 대상 host ID 배열과 0/1 라벨 배열을 반환. SPAM·NONSPAM이 아닌 라벨이 섞여 있으면 `AssertionError` |
+| `evaluate(risk, ds, split, ks)` | `ks=(50, 100, 500)` | `risk`는 **전체 host 길이 N**. 평가 대상만 골라 지표를 계산해 딕셔너리로 반환 |
+
+- `evaluate`의 반환 키: `split`, `n_eval`, `n_pos`, `prevalence`, `pr_auc`, `roc_auc`, `tie_frac`, `p@<k>`(`ks`마다 하나).
+- `prevalence`(spam 비율)는 무작위 점수를 줬을 때 PR-AUC의 기댓값에 가깝다. PR-AUC를 해석할 때의 기준선이다.
+- test는 방법과 설정을 모두 정한 뒤 `scripts/run_final_test.py`에서 한 번만 평가한다.
+
+### `choose_direction`
+
+- `choose_direction(score, ds)`는 원점수와 `−score`의 **validation** PR-AUC를 비교해 `(부호, 원점수 PR-AUC, 뒤집은 점수 PR-AUC)`를 반환한다. 부호는 `+1` 또는 `−1`이다. 두 값이 같으면 `+1`이다.
+- test 라벨은 쓰지 않는다. `higher_is_spam`이 `null`인 PageRank·PPR·Inverse PageRank의 방향을 정할 때 쓴다.
+
+### `bootstrap`, `paired_diff_ci`
+
+| 인자 | 기본값 | 내용 |
+|---|---|---|
+| `risks` | 필수 | `{이름: 평가 대상 host만의 risk 배열}`. 모든 방법에 같은 표본을 쓴다(paired) |
+| `y` | 필수 | 평가 대상 host의 0/1 라벨 |
+| `n_boot` | 1000 | 반복 횟수 |
+| `seed` | 0 | 난수값 |
+| `metric` | `pr_auc` | 반복마다 계산할 지표 함수. `roc_auc`도 쓸 수 있다 |
+
+- spam과 nonspam을 따로 복원 추출하는 층화 bootstrap이다. 반환값은 `(ci, stats)`이다. `ci`는 이름별 95% percentile 구간 `(하한, 상한)`, `stats`는 이름별 반복 결과 배열이다.
+- `paired_diff_ci(stats, a, b)`는 같은 표본에서 `a − b`의 `(평균, 95% 하한, 95% 상한)`을 반환한다. 구간에 0이 없으면 그 차이를 유의하다고 본다.
+- 표본 추출은 host 단위다. 같은 사이트의 host가 묶이는 점은 반영하지 않는다.
+
+## Seed 선정 전략 (`src/seed_strategies.py`)
+
+실험 E2·E6에서 trusted seed를 어떻게 고를지 정하는 함수들이다. 모든 전략은 **학습용 NONSPAM** 안에서만 고른다. 기본 무작위 전략은 `src/seeds.py`의 `select_trusted_seeds`를 그대로 쓰고, 여기에는 그 밖의 전략만 있다. 전략 이름은 `STRATEGIES`에 있다: `random`, `domain`, `commercial`, `high_pr`, `svd`, `domain_high_pr`.
+
+```python
+from src.seed_strategies import seed_pool, high_pagerank_seeds, svd_components, svd_seeds
+
+pool = seed_pool(ds, "domain_high_pr", ["ac.uk", "gov.uk"])   # 신뢰 도메인의 학습용 NONSPAM 후보
+ids  = high_pagerank_seeds(pool, pr, n=100)                    # 후보 중 PageRank 상위 100개
+U, s = svd_components(ds.graph.adjacency, k=100)               # SVD 왼쪽 특이벡터
+ids  = svd_seeds(U, seed_pool(ds, "svd", domains), n=100)      # 축마다 대표 host 하나씩
+```
+
+### `seed_pool`
+
+| 전략 | 후보 |
+|---|---|
+| `random`, `high_pr`, `svd` | 학습용 NONSPAM 전체 |
+| `domain`, `domain_high_pr` | `domain_of(host)`가 `domains`(예: `ac.uk`, `gov.uk`)에 속하는 학습용 NONSPAM |
+| `commercial` | `co.uk` 학습용 NONSPAM |
+
+- `seed_pool(ds, strategy, domains)`는 후보 host ID를 오름차순 배열로 반환한다. 알 수 없는 전략이면 `ValueError`가 발생한다.
+
+### `random_pool_seeds`, `high_pagerank_seeds`
+
+| 함수 | 내용 |
+|---|---|
+| `random_pool_seeds(pool, n, random_seed)` | 후보를 먼저 섞고 앞에서 `n`개를 고른다. `n`이 커져도 작은 집합을 포함한다 |
+| `high_pagerank_seeds(pool, pagerank_scores, n)` | 후보 중 PageRank가 높은 `n`개. 같은 값이면 ID가 작은 쪽을 먼저 고른다(난수를 쓰지 않음) |
+
+- 두 함수 모두 오름차순 `int64` ID 배열을 반환한다. 후보가 `n`개보다 적으면 `ValueError`가 발생한다.
+- host ID는 hostname 알파벳 순이므로 PageRank 동점이 경계에 걸리면 알파벳이 앞선 host가 뽑힌다. 실제 데이터에서는 전체 후보 상위 1,000개, 도메인 후보 상위 100개 안에서 경계 동점이 없음을 확인했다.
+
+### `svd_components`, `svd_seeds`
+
+- `svd_components(adjacency, k, random_state=0)`는 링크 유무(0/1)로 바꾼 인접 행렬의 truncated SVD를 `scipy.sparse.linalg.svds`로 계산해 `(U, s)`를 반환한다. `U`는 N × k 왼쪽 특이벡터, `s`는 특이값이며 큰 순서로 정렬된다. `random_state`로 시작 벡터를 고정해 재현한다.
+- `A[i, j]`가 i → j이므로 왼쪽 특이벡터는 "어떤 host에 링크를 거는가"(out-link 패턴)를 요약한다. trust가 out-link를 따라 퍼지므로 seed 선정에 왼쪽 벡터를 쓴다.
+- `svd_seeds(U, pool, n)`는 축 0, 1, 2, … 순서로 축마다 후보 중 `|U[:, j]|`가 가장 큰 host를 하나씩 고른다. 이미 고른 host는 건너뛴다. 축 `n`개에서 seed `n`개가 나오므로 `n`은 `U`의 열 수 이하여야 하고, 아니면 `ValueError`가 발생한다.
+
+### 탐색 전략 표기
+
+- `domain_high_pr`(신뢰 도메인 후보 중 PageRank 상위)는 미리 정한 전략이 아니라 validation 결과(E2·E6)를 보고 추가한 탐색 결과다. 보고서에서는 사전에 정한 비교와 구분해 표시한다.
+- `random` 외의 전략은 `contamination_rate = 0`만 지원한다.
