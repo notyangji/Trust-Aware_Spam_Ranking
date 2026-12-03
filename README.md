@@ -176,7 +176,7 @@ PageRank 계열 방법은 하나의 power iteration(`src/rank.py`)을 공유하�
 | 알고리즘 | 역할 | 구현 |
 |---|---|---|
 | PageRank | link 구조만으로 host 중요도 계산. 비교 기준 | `src/rank.py` |
-| Personalized PageRank | `ac.uk`, `gov.uk` host로만 teleport (라벨 불사용) | `src/ppr.py` |
+| Personalized PageRank | `ac.uk`, `gov.uk` host로만 teleport (라벨 미사용) | `src/ppr.py` |
 | TrustRank | trusted seed(학습용 NONSPAM)로만 teleport | `src/trust.py` |
 | Spam mass | (PageRank − TrustRank) / PageRank. 클수록 spam 의심 | `src/trust.py` |
 | Truncated SVD | 인접 행렬의 out-link 패턴 축마다 seed 후보 선정 (E6) | `src/seed_strategies.py` |
