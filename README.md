@@ -169,6 +169,43 @@ python scripts/run_seeded_rankings.py
 pytest     
 ```
 
+### (Optional) Running New Experiments
+
+E1–E6 외에도 설정 파일을 새로 만들어 같은 방식으로 실험할 수 있음.
+
+1. `configs/experiments/` 아래에 YAML 파일 작성 (예: `e7.yaml`)
+2. 아래 command로 실행 → 결과는 `results/metrics/<name>.csv`에 저장
+
+```
+python scripts/run_experiment.py configs/experiments/e7.yaml
+```
+
+설정 파일 예시:
+
+```yaml
+name: e7                                   # 결과 파일 이름 (results/metrics/e7.csv)
+methods: [trustrank, spam_mass]            # 평가할 방법
+fixed: {n_seeds: 100}                      # 모든 조합에 고정할 값 (선택)
+grid:                                      # 바꿔 가며 돌릴 값 (모든 조합을 실행)
+  seed_strategy: [random, domain_high_pr]
+  beta: [0.85, 0.95]
+  random_seed: [0, 1, 2, 3, 4]
+reference: {method: trustrank, seed_strategy: random, beta: 0.85}   # Δ, ↑/↓를 계산할 비교 기준. grid 안의 조합이어야 함 (선택)
+```
+
+| 항목 | 쓸 수 있는 값 |
+|---|---|
+| `methods` | `random`, `indegree`, `pagerank`, `pagerank_weighted`, `inverse_pagerank`, `ppr`, `trustrank`, `spam_mass`, `hop` |
+| `seed_strategy` | `random`, `domain`, `commercial`, `high_pr`, `svd`, `domain_high_pr` |
+| `n_seeds` | 양의 정수 또는 `all` (train nonspam 전체) |
+| `contamination_rate` | 0–1 (seed 중 spam 비율, `random` 전략에서만 지원) |
+| `beta` | 0–1 (link를 따라갈 확률) |
+| `random_seed` | 0 이상의 정수 |
+
+- 지정하지 않은 값은 `configs/default.yaml`(β 등)과 `configs/seeds.yaml`(seed 100개 등)의 기본값을 따름.
+- validation만 사용함. test 평가는 `run_final_test.py`에서만 함.
+- `--n-boot 200`을 붙이면 bootstrap 반복 수를 줄여 빠르게 확인 가능.
+
 # Algorithms
 
 PageRank 계열 방법은 하나의 power iteration(`src/rank.py`)을 공유하고 teleport 벡터만 다름.
