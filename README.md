@@ -162,7 +162,7 @@ python scripts/run_seeded_rankings.py
 - 진행한 실험과 별개로, 점수를 파일로 따로 보고 싶을 때만 사용.  
 - 실험과 동일 조건에서 점수를 보려면 따로 설정 파일을 작성해야 함.
 
-### Running tests
+### (Optional) Running tests
 코드가 잘 동작하는지 테스트. 데이터 불필요.
 
 ```
