@@ -185,7 +185,7 @@ PageRank 계열 방법은 하나의 power iteration(`src/rank.py`)을 공유하�
 
 
 
-# Settings and random seeds
+# Settings and Random seeds
 
 모든 script와 notebook은 `configs/`의 설정을 읽음. bootstrap 반복 수와 난수만 script 인자의 기본값을 씀.
 
@@ -217,4 +217,4 @@ PageRank 계열 방법은 하나의 power iteration(`src/rank.py`)을 공유하�
 
 # AI-use statement
 
-본 팀은 2026-11-17부터 2026-12-04까지 코드 구현, 테스트, 노트북, 문서 작성을 위해 OpenAI Codex와 Anthropic Claude(Claude Opus 5.5, Claude Sonnet 5.5)를 사용하였음. 도움받은 파일과 작업, 검증 방법은 [docs/AI_USE.md](docs/AI_USE.md)에 작업별로 기록. `pytest`, 작은 예제와의 대조, 원본 데이터 직접 집계, 결과 CSV 재계산으로 출력을 검증하고 수정.
+본 팀은 2026-11-17부터 2026-12-04까지 코드 구현, 테스트, 노트북, 문서 작성을 위해 OpenAI Codex(GPT-6 Sol/Luna)와 Anthropic Claude(Claude Opus 5.5, Claude Sonnet 5.5)를 사용하였음. 도움받은 파일과 작업, 검증 방법은 [docs/AI_USE.md](docs/AI_USE.md)에 작업별로 기록. `pytest`, 작은 예제와의 대조, 원본 데이터 직접 집계, 결과 CSV 재계산으로 출력을 검증하고 수정.
