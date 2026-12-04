@@ -14,7 +14,7 @@
 | 이름 | E-mail | 담당 | 
 |---|---|---|
 | 양지윤 | yangji03@ajou.ac.kr | 데이터, 그래프, 랭킹 엔진 등 |
-| 김재학 | kimjaehak512@gmail.com | seed, PPR, TrustRank, spam mass 등 |
+| 김재학 | kimjaehak@ajou.ac.kr | seed, PPR, TrustRank, spam mass 등 |
 | 김지환 | kjasonh03@ajou.ac.kr | 평가 protocol, 실험 E1–E6, final test, 결과 분석 |
 
 
