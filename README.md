@@ -144,6 +144,7 @@ python scripts/run_final_test.py
 |---|---|
 | `notebooks/01_eda.ipynb` | 데이터 통계표, degree 분포, 도메인별 spam 비율 그림 → `results/figures/` |
 | `notebooks/02_results.ipynb` | E1–E6, 최종 test 요약 표(`results/metrics/summary_*.md`), 결과 그림(`results/figures/e*.png`, `final_test.png`), 오류 분석 표 |
+| `notebooks/03_report_figures.ipynb` | 보고서 Table VIII(`results/metrics/link_distribution.md`), 상위 k개 표(`test_topk.md`), Fig. 2(`results/figures/test_cumulative.png`), Fig. 3(`test_before_after.png`) |
 - EDA(01) 노트북은 데이터를 다운받은 후 진행
 - 결과(02) 노트북은 실험을 모두 진행하고 얻은 결과로 실행.
 
